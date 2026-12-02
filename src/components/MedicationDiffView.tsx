@@ -70,25 +70,30 @@ export const MedicationDiffView: React.FC<MedicationDiffViewProps> = ({ diffs })
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/80">
-            {diffs.map((diff, idx) => (
-              <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
-                <td className="py-3 px-4 font-bold text-white font-mono">
-                  {diff.drug}
-                </td>
-                <td className="py-3 px-4 text-slate-400 font-mono">
-                  {diff.previousDose}
-                </td>
-                <td className="py-3 px-4 font-bold text-cyan-300 font-mono">
-                  {diff.currentDose}
-                </td>
-                <td className="py-3 px-4">
-                  {getStatusBadge(diff.status)}
-                </td>
-                <td className="py-3 px-4 text-[11px] text-slate-500 font-mono">
-                  {diff.sourceDocs.join(' ↔ ')}
-                </td>
-              </tr>
-            ))}
+            {diffs.map((diff: any, idx: number) => {
+              const prevDose = diff.previousDose ?? diff.previous_dose ?? '-';
+              const currDose = diff.currentDose ?? diff.current_dose ?? '-';
+              const sourceDocs: string[] = diff.sourceDocs ?? diff.source_docs ?? [];
+              return (
+                <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
+                  <td className="py-3 px-4 font-bold text-white font-mono">
+                    {diff.drug}
+                  </td>
+                  <td className="py-3 px-4 text-slate-400 font-mono">
+                    {prevDose}
+                  </td>
+                  <td className="py-3 px-4 font-bold text-cyan-300 font-mono">
+                    {currDose}
+                  </td>
+                  <td className="py-3 px-4">
+                    {getStatusBadge(diff.status)}
+                  </td>
+                  <td className="py-3 px-4 text-[11px] text-slate-500 font-mono">
+                    {sourceDocs.length > 0 ? sourceDocs.join(' ↔ ') : 'Verified Encounter'}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -22,3 +22,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Python & Test Caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Environment & Local SQLite Runtime DB
+.env
+data/*.db*

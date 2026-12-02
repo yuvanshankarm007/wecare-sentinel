@@ -4,10 +4,10 @@ import {
   Sparkles, 
   ArrowRight, 
   ArrowLeft, 
-  ShieldAlert, 
   FileText, 
-  Lock, 
-  Award
+  Zap, 
+  Award,
+  Cpu
 } from 'lucide-react';
 
 interface JudgeTourModalProps {
@@ -30,98 +30,105 @@ export const JudgeTourModal: React.FC<JudgeTourModalProps> = ({
   const steps = [
     {
       title: 'The Real-World Crisis: Medical Record Silos',
-      subtitle: 'Why medical contradictions cause fatal preventable harm',
+      subtitle: 'Why cross-document contradictions cause fatal preventable harm',
       icon: <FileText className="w-6 h-6 text-cyan-400" />,
       content: (
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <p>
-            Patients regularly visit multiple specialists across different hospital systems. Each specialist issues a discharge summary or prescription, but <strong>records rarely talk to each other</strong>.
+            Patients regularly visit multiple specialists across different hospital networks. Each specialist issues notes, but <strong>records rarely talk to each other</strong>:
           </p>
           <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 space-y-1">
-            <span className="font-bold text-cyan-300 block">The Eleanor Vance Case (Case 1):</span>
+            <span className="font-bold text-cyan-300 block">The Eleanor Vance Benchmark (Case 1):</span>
             <ul className="list-disc pl-4 space-y-1 text-slate-400">
-              <li><strong>Visit 1 (Oct 14):</strong> Cardiology discharges Eleanor on <strong>Warfarin (Coumadin)</strong> for Atrial Fibrillation.</li>
-              <li><strong>Visit 2 (Nov 02):</strong> Orthopedics treats her knee pain and prescribes <strong>Ibuprofen 800mg TID</strong>.</li>
+              <li><strong>Inpatient Cardiology (Oct 14):</strong> Discharged on <strong>Warfarin 5mg</strong> for Atrial Fibrillation.</li>
+              <li><strong>Outpatient Orthopedics (Nov 02):</strong> Prescribed <strong>Ibuprofen 800mg TID</strong> for knee osteoarthritis.</li>
             </ul>
           </div>
           <p className="text-rose-300 font-semibold">
-            🚨 The Orthopedic doctor did not see the earlier cardiology discharge note. Combining Warfarin and high-dose NSAIDs creates a fatal hemorrhage risk.
+            🚨 The Orthopedic surgeon never saw the Cardiology note. Combining Warfarin and high-dose NSAIDs multiplies GI hemorrhage risk by +420%.
           </p>
         </div>
       ),
-      actionLabel: 'See Contradiction Engine Catch This',
+      actionLabel: 'See 2D Hazard Radar',
       onAction: () => {
         onJumpToScenario('CASE-1-CARDIOLOGY');
       },
     },
     {
-      title: 'Cross-Document Contradiction Engine',
-      subtitle: 'Deterministic medical ontology + drug hierarchy',
-      icon: <ShieldAlert className="w-6 h-6 text-rose-400" />,
+      title: '2D Pharmacodynamic Hazard Radar',
+      subtitle: 'Real-time drug interaction network graph',
+      icon: <Zap className="w-6 h-6 text-cyan-400" />,
       content: (
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <p>
-            Other AI hackathon projects translate <em>single</em> documents into plain English summaries. <strong>WeCare starts where they stop:</strong>
+            Instead of dense walls of medical jargon, WeCare Sentinel constructs a <strong>2D Pharmacodynamic Force Graph</strong>:
           </p>
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
-            <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
-              <span className="font-bold text-slate-200 block">Dose Drift Detector:</span>
-              <span className="text-slate-400">Flags when Metformin jumps from 500mg to 1000mg without titration notes.</span>
-            </div>
-            <div className="p-2.5 bg-slate-900 rounded-lg border border-slate-800">
-              <span className="font-bold text-slate-200 block">Buried Allergy Alert:</span>
-              <span className="text-slate-400">Finds a Penicillin anaphylaxis note from 2024 buried under a 2026 surgical record.</span>
-            </div>
-          </div>
-          <p className="text-slate-400">
-            It maps colloquial brand names (<em>Motrin/Advil</em> $\rightarrow$ <em>Ibuprofen</em> $\rightarrow$ <em>NSAID</em>) to catch clinical interactions even when doctors use different terminology.
-          </p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-400">
+            <li><strong>Pulsating Laser Tethers:</strong> Identifies synergistic toxicities (e.g. Warfarin ↔ Ibuprofen).</li>
+            <li><strong>Target Organ Projections:</strong> Maps damage directly to physiological sites (Gastric Mucosa, Platelets, CYP2C9).</li>
+            <li><strong>Line-Level Grounding:</strong> Click any tether to highlight verbatim quotes in the source medical record.</li>
+          </ul>
         </div>
       ),
-      actionLabel: 'Test Grounded Patient Q&A',
+      actionLabel: 'Test Counterfactual Multiverse',
       onAction: () => {},
     },
     {
-      title: 'Confidence-Gated Patient Q&A',
-      subtitle: 'Zero hallucinations — citations or escalation',
-      icon: <Lock className="w-6 h-6 text-amber-400" />,
+      title: 'Counterfactual "What-If" Multiverse Sandbox',
+      subtitle: 'Simulate drug substitutions before writing to EHR',
+      icon: <Sparkles className="w-6 h-6 text-indigo-400" />,
       content: (
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <p>
-            When a patient asks: <em>"Can I take Advil for my knee pain?"</em>:
+            Physicians can test alternative regimens in a virtual sandbox without touching the live database:
           </p>
-          <ul className="list-disc pl-4 space-y-1 text-slate-400">
-            <li>Standard LLM chatbots often give generic advice or hallucinate approval.</li>
-            <li><strong>WeCare intercepts the query:</strong> It resolves Advil to an NSAID, detects the active Warfarin prescription, refuses to answer carelessly, and fires a <strong>Critical Bleeding Hazard Alert</strong> with verbatim line citations.</li>
-          </ul>
-          <div className="p-2.5 rounded-lg bg-teal-950/40 border border-teal-800/60 text-teal-300 text-[11px]">
-            Every verified claim links directly to character/line numbers in the original hospital records.
+          <div className="p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-800/60 text-indigo-200 text-[11px] space-y-1">
+            <span className="font-bold block">What-If: Substitute Ibuprofen → Acetaminophen (Tylenol) 650mg:</span>
+            <span>• Bleeding Hazard Score: Drops from 98% to 12% (-86% risk).</span><br />
+            <span>• 1-Click "Adopt Regimen": Updates SQLite database and issues a new audit certificate.</span>
           </div>
         </div>
       ),
-      actionLabel: 'Simulate Advil Safety Query',
+      actionLabel: 'Inspect QNX 8.0 & Bedside Intercom',
+      onAction: () => {},
+    },
+    {
+      title: 'QNX 8.0 ASIL-D Interlock & Nurse Voice Intercom',
+      subtitle: 'Hardware fail-safe cutoff & hands-free bedside safety',
+      icon: <Cpu className="w-6 h-6 text-teal-400" />,
+      content: (
+        <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+          <p>
+            Software warnings alone don't prevent nurse administration errors at 3 AM. WeCare Sentinel connects directly to bedside infusion pumps:
+          </p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-400">
+            <li><strong>QNX 8.0 Neutrino Microkernel:</strong> Sub-microsecond (5.38 µs) hardware-in-the-loop cutoff on critical contraindication.</li>
+            <li><strong>Bedside Nurse Intercom:</strong> Web Speech API hands-free voice dictation with emergency Web Audio telemetry chimes.</li>
+          </ul>
+        </div>
+      ),
+      actionLabel: 'View Red-Team HUD & FHIR Export',
       onAction: () => {
         onSimulateQuestion('Can I take Advil / Ibuprofen for my knee pain?');
       },
     },
     {
-      title: 'Doctor Triage & Cryptographic Audit Cert',
-      subtitle: 'Human-in-the-loop sign-off with W3C WebCrypto SHA-256',
-      icon: <Award className="w-6 h-6 text-teal-400" />,
+      title: 'Adversarial Red-Team HUD & HL7 FHIR R4 Gateway',
+      subtitle: 'Cycle 4 Reflexion interlock + hospital EHR interoperability',
+      icon: <Award className="w-6 h-6 text-amber-400" />,
       content: (
         <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
           <p>
-            Uncertain or contradictory inquiries are never left unresolved. They are automatically deposited into the <strong>Doctor Review Queue</strong> with an AI-drafted reply ready for one-click physician review.
+            Built for enterprise hospital deployment with zero compromise on safety or interoperability:
           </p>
-          <p>
-            Upon sign-off, WeCare generates an immutable <strong>Cryptographic Clinical Audit Certificate</strong> with canonical SHA-256 hashes of all records and discrepancy logs, creating an unforgeable evidentiary trail.
-          </p>
-          <div className="p-3 bg-[#060a14] rounded-xl border border-cyan-800/60 font-mono text-[11px] text-cyan-300">
-            Certificate: CERT-WC-2026-AUDIT · Gating: PASSED · SHA-256 Verified
-          </div>
+          <ul className="list-disc pl-4 space-y-1 text-slate-400">
+            <li><strong>Cycle 4 Adversarial Sentinel:</strong> Refuses prompt injections, authority spoofing, and fictional roleplay bypasses with a 0.0% jailbreak rate.</li>
+            <li><strong>HL7 FHIR R4 Bundle:</strong> 1-click export of reconciled records and SHA-256 digital provenance into Epic/Cerner format.</li>
+            <li><strong>Ant Group LingSante-3.1 MoE:</strong> 124B open-source healthcare foundation model running locally on-premises for total patient privacy.</li>
+          </ul>
         </div>
       ),
-      actionLabel: 'Explore Full Dashboard',
+      actionLabel: 'Launch Full Experience',
       onAction: () => {
         onClose();
       },

@@ -3,7 +3,7 @@ import { parseDoseMg, formatMg, resolveDrug } from './medicalOntology';
 
 export function detectClinicalConflicts(docs: ClinicalDocument[]): Conflict[] {
   const conflicts: Conflict[] = [];
-  if (!docs || docs.length === 0) return conflicts;
+  if (!docs || !Array.isArray(docs) || docs.length === 0) return conflicts;
 
   // -------------------------------------------------------------
   // 1. Cross-Document Dose Mismatches
@@ -11,18 +11,20 @@ export function detectClinicalConflicts(docs: ClinicalDocument[]): Conflict[] {
   const drugMentions: Record<string, { doc: ClinicalDocument; dose: string; mg: number | null; line: number; text: string }[]> = {};
 
   for (const doc of docs) {
-    for (const med of doc.medications) {
+    const meds = Array.isArray(doc?.medications) ? doc.medications : [];
+    for (const med of meds) {
+      if (!med || !med.name) continue;
       const drugKey = med.name.toLowerCase().trim();
-      const mg = parseDoseMg(med.dose);
+      const mg = parseDoseMg(med.dose || '');
       if (!drugMentions[drugKey]) {
         drugMentions[drugKey] = [];
       }
       drugMentions[drugKey].push({
         doc,
-        dose: med.dose,
+        dose: med.dose || '',
         mg,
-        line: med.sourceLine,
-        text: med.verbatimQuote || `${med.name} ${med.dose} ${med.frequency}`,
+        line: med.sourceLine || 1,
+        text: med.verbatimQuote || `${med.name} ${med.dose || ''} ${med.frequency || ''}`,
       });
     }
   }
@@ -67,14 +69,16 @@ export function detectClinicalConflicts(docs: ClinicalDocument[]): Conflict[] {
   const allergyPresence: Record<string, { doc: ClinicalDocument; line: number; text: string; reaction?: string }[]> = {};
 
   for (const doc of docs) {
-    for (const a of doc.allergies) {
+    const allergies = Array.isArray(doc?.allergies) ? doc.allergies : [];
+    for (const a of allergies) {
+      if (!a || !a.substance) continue;
       const subKey = a.substance.toLowerCase().trim();
       if (!allergyPresence[subKey]) {
         allergyPresence[subKey] = [];
       }
       allergyPresence[subKey].push({
         doc,
-        line: a.sourceLine,
+        line: a.sourceLine || 1,
         text: a.verbatimQuote || `${a.substance} (${a.reaction || 'Anaphylaxis risk'})`,
         reaction: a.reaction,
       });
@@ -114,7 +118,9 @@ export function detectClinicalConflicts(docs: ClinicalDocument[]): Conflict[] {
   const activeDrugs: { name: string; class: string; docId: string; line: number; text: string }[] = [];
 
   for (const doc of docs) {
-    for (const m of doc.medications) {
+    const meds = Array.isArray(doc?.medications) ? doc.medications : [];
+    for (const m of meds) {
+      if (!m || !m.name) continue;
       const resolved = resolveDrug(m.name);
       if (resolved) {
         activeDrugs.push({
@@ -122,7 +128,7 @@ export function detectClinicalConflicts(docs: ClinicalDocument[]): Conflict[] {
           class: resolved.drugClass,
           docId: doc.documentId,
           line: medLineOrFallback(m),
-          text: m.verbatimQuote || `${m.name} ${m.dose}`,
+          text: m.verbatimQuote || `${m.name} ${m.dose || ''}`,
         });
       }
     }
@@ -156,8 +162,10 @@ export function detectClinicalConflicts(docs: ClinicalDocument[]): Conflict[] {
   // 4. Unclear / Ambiguous Lines
   // -------------------------------------------------------------
   for (const doc of docs) {
-    for (const lineIdx of doc.unclearLines) {
-      const lineText = doc.rawLines[lineIdx - 1] || 'Illegible line in record';
+    const unclear = Array.isArray(doc?.unclearLines) ? doc.unclearLines : [];
+    const rawLines = Array.isArray(doc?.rawLines) ? doc.rawLines : [];
+    for (const lineIdx of unclear) {
+      const lineText = rawLines[lineIdx - 1] || 'Illegible line in record';
       conflicts.push({
         id: `CONF-UNCLEAR-${doc.documentId}-${lineIdx}`,
         kind: 'unclear_instruction',
@@ -185,20 +193,24 @@ function medLineOrFallback(m: { sourceLine?: number }): number {
  * Computes chronological visit diff for medications
  */
 export function diffVisits(docs: ClinicalDocument[]): MedicationDiff[] {
-  if (docs.length < 2) return [];
+  if (!docs || !Array.isArray(docs) || docs.length < 2) return [];
 
-  const sorted = [...docs].sort((a, b) => new Date(a.visitDate).getTime() - new Date(b.visitDate).getTime());
+  const sorted = [...docs].sort((a, b) => new Date(a?.visitDate || '2026-01-01').getTime() - new Date(b?.visitDate || '2026-01-01').getTime());
   const first = sorted[0];
   const last = sorted[sorted.length - 1];
 
   const firstMeds: Record<string, string> = {};
-  for (const m of first.medications) {
-    firstMeds[m.name.toLowerCase().trim()] = m.dose;
+  for (const m of (first?.medications || [])) {
+    if (m && m.name) {
+      firstMeds[m.name.toLowerCase().trim()] = m.dose || '';
+    }
   }
 
   const lastMeds: Record<string, string> = {};
-  for (const m of last.medications) {
-    lastMeds[m.name.toLowerCase().trim()] = m.dose;
+  for (const m of (last?.medications || [])) {
+    if (m && m.name) {
+      lastMeds[m.name.toLowerCase().trim()] = m.dose || '';
+    }
   }
 
   const diffs: MedicationDiff[] = [];
