@@ -5,7 +5,6 @@ import {
   ShieldCheck, 
   AlertOctagon, 
   HelpCircle,
-  Lock,
   Mic,
   Volume2,
   VolumeX,
@@ -13,6 +12,32 @@ import {
   ExternalLink
 } from 'lucide-react';
 import type { QAResponse } from '../types/clinical';
+import { useLanguage } from '../i18n/LanguageContext';
+import { localizeAnswerText } from '../i18n/translations';
+
+function renderFormattedText(text: string): React.ReactNode {
+  const lines = text.split('\n');
+  return lines.map((line, lineIdx) => {
+    if (line.trim() === '---') {
+      return <hr key={lineIdx} className="border-slate-800/80 my-2.5" />;
+    }
+    const parts = line.split(/(\*\*.*?\*\*)/g);
+    return (
+      <p key={lineIdx} className={line.trim() === '' ? 'h-2' : 'mb-1.5 last:mb-0'}>
+        {parts.map((part, partIdx) => {
+          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+            return (
+              <strong key={partIdx} className="font-bold text-white">
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          return <React.Fragment key={partIdx}>{part}</React.Fragment>;
+        })}
+      </p>
+    );
+  });
+}
 
 interface PatientChatProps {
   chatHistory: QAResponse[];
@@ -56,12 +81,13 @@ function playClinicalEmergencyChime() {
   }
 }
 
-function speakText(text: string) {
+function speakText(text: string, speechLocale: string = 'en-US') {
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  const clean = text.replace(/[🛑🚨🩺•*#\[\]]/g, '').trim().substring(0, 260);
+  const clean = text.replace(/[🛑🚨🩺•*#\[\]\-]/g, '').trim().substring(0, 260);
   const utterance = new SpeechSynthesisUtterance(clean);
-  utterance.rate = 1.05;
+  utterance.lang = speechLocale;
+  utterance.rate = 1.0;
   utterance.pitch = 1.0;
   window.speechSynthesis.speak(utterance);
 }
@@ -72,6 +98,7 @@ export const PatientChat: React.FC<PatientChatProps> = ({
   onSelectCitation,
   presetQuestions,
 }) => {
+  const { language, t, currentLanguageOption } = useLanguage();
   const [inputText, setInputText] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [handsFreeNurseMode, setHandsFreeNurseMode] = useState(false);
@@ -84,10 +111,10 @@ export const PatientChat: React.FC<PatientChatProps> = ({
       const latest = chatHistory[0];
       if (latest.answerText.includes('CLINICAL SAFETY INTERCEPT') || latest.conflictWarning) {
         playClinicalEmergencyChime();
-        speakText(latest.answerText);
+        speakText(localizeAnswerText(latest.answerText, language), currentLanguageOption.speechLocale);
       }
     }
-  }, [chatHistory, handsFreeNurseMode]);
+  }, [chatHistory, handsFreeNurseMode, language, currentLanguageOption.speechLocale]);
 
   const toggleListening = () => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -108,7 +135,7 @@ export const PatientChat: React.FC<PatientChatProps> = ({
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.lang = 'en-US';
+      recognition.lang = currentLanguageOption.speechLocale;
 
       recognition.onstart = () => {
         setIsListening(true);
@@ -143,7 +170,7 @@ export const PatientChat: React.FC<PatientChatProps> = ({
       setSpeakingItemId(null);
     } else {
       setSpeakingItemId(id);
-      speakText(text);
+      speakText(localizeAnswerText(text, language), currentLanguageOption.speechLocale);
       playClinicalEmergencyChime();
       setTimeout(() => {
         setSpeakingItemId(null);
@@ -159,56 +186,52 @@ export const PatientChat: React.FC<PatientChatProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-[560px] rounded-2xl border border-slate-800/80 bg-[#070b16] shadow-xl overflow-hidden">
+    <div className="flex flex-col min-h-[540px] max-h-[680px] rounded-2xl border border-slate-800/90 bg-[#080d1c] shadow-xl overflow-hidden">
       {/* Chat Header */}
-      <div className="p-3.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-cyan-950 border border-cyan-800/60 flex items-center justify-center">
-            <ShieldCheck className="w-4 h-4 text-cyan-400" />
+      <div className="px-5 py-4 bg-slate-900/80 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-800/60 flex items-center justify-center">
+            <ShieldCheck className="w-5 h-5 text-cyan-400" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-white flex items-center gap-1.5">
-              Citation-Grounded Patient Q&A
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              {t.chatTitle}
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
             </h3>
-            <p className="text-[11px] text-slate-400">
-              Zero hallucination guarantee · Bedside emergency voice intercom
+            <p className="text-xs text-slate-400">
+              {t.chatSubtitle}
             </p>
           </div>
         </div>
 
-        {/* Hands-Free Nurse Mode Toggle */}
+        {/* Read Out Loud Toggle */}
         <div className="flex items-center gap-2">
           <button
             onClick={() => setHandsFreeNurseMode(!handsFreeNurseMode)}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
               handsFreeNurseMode
-                ? 'bg-rose-950/80 text-rose-300 border-rose-700/80 shadow-md shadow-rose-950/40'
-                : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                ? 'bg-rose-950/80 text-rose-200 border-rose-700/80'
+                : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'
             }`}
-            title="Automatically chimes and reads safety interlocks out loud"
+            title="Automatically read important safety warnings out loud"
           >
-            <Radio className={`w-3 h-3 ${handsFreeNurseMode ? 'text-rose-400 animate-pulse' : 'text-slate-500'}`} />
-            <span>Nurse Intercom {handsFreeNurseMode ? 'ON' : 'OFF'}</span>
+            <Radio className={`w-3.5 h-3.5 ${handsFreeNurseMode ? 'text-rose-400 animate-pulse' : 'text-slate-400'}`} />
+            <span>{t.readOutLoud}: {handsFreeNurseMode ? t.onLabel : t.offLabel}</span>
           </button>
-
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-400 bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800 hidden sm:flex">
-            <Lock className="w-3 h-3 text-cyan-400" /> Confidence Gated
-          </div>
         </div>
       </div>
 
       {/* Preset Questions Chips */}
-      <div className="p-2.5 bg-slate-950/70 border-b border-slate-800/80 overflow-x-auto flex items-center gap-1.5 shrink-0">
-        <span className="text-[11px] font-semibold text-slate-400 flex items-center gap-1 shrink-0">
-          <HelpCircle className="w-3 h-3 text-cyan-400" /> Try:
+      <div className="px-5 py-3 bg-slate-950/60 border-b border-slate-800/80 flex items-center gap-2 flex-wrap shrink-0">
+        <span className="text-xs font-semibold text-slate-400 flex items-center gap-1.5 shrink-0">
+          <HelpCircle className="w-3.5 h-3.5 text-cyan-400" /> {t.commonQuestions}
         </span>
         {presetQuestions.map((q, idx) => (
           <button
             key={idx}
             type="button"
             onClick={() => onAskQuestion(q)}
-            className="text-xs px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-cyan-300 border border-slate-800 hover:border-cyan-700/60 transition-all shrink-0 whitespace-nowrap cursor-pointer"
+            className="text-xs px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-cyan-300 border border-slate-700/80 hover:border-cyan-600/60 transition-all cursor-pointer"
           >
             {q}
           </button>
@@ -216,16 +239,16 @@ export const PatientChat: React.FC<PatientChatProps> = ({
       </div>
 
       {/* Chat Messages Body */}
-      <div className="flex-1 p-4 overflow-y-auto space-y-4">
+      <div className="flex-1 p-5 overflow-y-auto space-y-5">
         {chatHistory.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 space-y-3">
+          <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-cyan-950/40 border border-cyan-800/50 flex items-center justify-center text-cyan-400">
               <Sparkles className="w-6 h-6" />
             </div>
-            <div className="space-y-1">
-              <h4 className="text-sm font-bold text-slate-200">Ask Your Medical Records Safely</h4>
-              <p className="text-xs text-slate-400 max-w-sm">
-                Try asking about medication doses, allergies, or whether a common painkiller is safe with your prescriptions.
+            <div className="space-y-1.5">
+              <h4 className="text-base font-bold text-slate-100">{t.emptyChatTitle}</h4>
+              <p className="text-sm text-slate-400 max-w-md leading-relaxed">
+                {t.emptyChatDesc}
               </p>
             </div>
           </div>
@@ -233,35 +256,36 @@ export const PatientChat: React.FC<PatientChatProps> = ({
           chatHistory.map((item) => {
             const hasWarning = item.answerText.includes('CLINICAL SAFETY INTERCEPT') || item.conflictWarning;
             const isSpeaking = speakingItemId === item.id;
+            const displayedAnswer = localizeAnswerText(item.answerText, language);
 
             return (
-              <div key={item.id} className="space-y-3">
+              <div key={item.id} className="space-y-4">
                 {/* Patient Query */}
                 <div className="flex justify-end">
-                  <div className="bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-xs font-medium px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[80%] shadow-md">
+                  <div className="bg-gradient-to-r from-cyan-600 to-teal-600 text-white text-sm font-medium px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[85%] shadow-md">
                     {item.question}
                   </div>
                 </div>
 
                 {/* AI / Sentinel Answer Card */}
                 <div className="flex justify-start">
-                  <div className={`p-4 rounded-2xl rounded-tl-sm max-w-[92%] border space-y-3 shadow-lg ${
+                  <div className={`p-5 rounded-2xl rounded-tl-sm w-full border space-y-4 shadow-lg ${
                     hasWarning
-                      ? 'border-rose-900/80 bg-gradient-to-br from-rose-950/30 via-[#0e0814] to-[#070b16]'
-                      : 'border-slate-800 bg-[#090f23]'
+                      ? 'border-rose-800/80 bg-gradient-to-br from-rose-950/35 via-[#100918] to-[#080d1c]'
+                      : 'border-slate-800 bg-[#0b1228]'
                   }`}>
                     {/* Status Top Strip & TTS Speaker Button */}
-                    <div className="flex items-center justify-between text-[11px] pb-2 border-b border-slate-800/80">
-                      <div className="flex items-center gap-1.5 font-semibold">
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
+                      <div className="flex items-center gap-2 font-semibold text-xs sm:text-sm">
                         {hasWarning ? (
-                          <span className="text-rose-400 font-bold flex items-center gap-1">
-                            <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-                            CRITICAL CLINICAL INTERCEPT
+                          <span className="text-rose-300 font-bold flex items-center gap-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
+                            {t.importantWarning}
                           </span>
                         ) : (
-                          <span className="text-cyan-400 flex items-center gap-1">
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            Citation Grounded (100%)
+                          <span className="text-emerald-300 flex items-center gap-1.5">
+                            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                            {t.verifiedAgainstRecords}
                           </span>
                         )}
                       </div>
@@ -271,40 +295,40 @@ export const PatientChat: React.FC<PatientChatProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSpeak(item.id, item.answerText)}
-                          className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
                             isSpeaking
-                              ? 'bg-rose-950 text-rose-300 border-rose-700 animate-pulse'
-                              : 'bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-cyan-300 border-slate-800'
+                              ? 'bg-rose-950 text-rose-200 border-rose-700 animate-pulse'
+                              : 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-cyan-300 border-slate-700'
                           }`}
-                          title="Speak answer via bedside intercom"
+                          title="Read this answer out loud"
                         >
                           {isSpeaking ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                          <span className="hidden sm:inline">{isSpeaking ? t.stopAudio : t.listen}</span>
                         </button>
-                        <span className="text-slate-500 font-mono text-[10px]">{item.timestamp}</span>
                       </div>
                     </div>
 
-                    {/* Answer Text */}
-                    <div className="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap">
-                      {item.answerText}
+                    {/* Formatted Answer Text */}
+                    <div className="text-sm text-slate-200 leading-relaxed">
+                      {renderFormattedText(displayedAnswer)}
                     </div>
 
                     {/* Citations Chips */}
                     {item.citations && item.citations.length > 0 && (
-                      <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                          Grounding Citations ({item.citations.length}):
+                      <div className="pt-3 border-t border-slate-800/80 space-y-2">
+                        <span className="text-xs font-semibold text-slate-400 block">
+                          {t.whereFound}
                         </span>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-2">
                           {item.citations.map((cite, i) => (
                             <button
                               key={i}
                               onClick={() => onSelectCitation(cite.documentId, cite.lineNumber)}
-                              className="text-[11px] font-mono px-2.5 py-1 rounded-md bg-slate-950 hover:bg-cyan-950 text-cyan-300 hover:text-cyan-200 border border-cyan-800/60 transition-colors flex items-center gap-1.5 cursor-pointer"
-                              title={`Click to view in ${cite.documentId}`}
+                              className="text-xs px-3 py-1.5 rounded-lg bg-slate-950 hover:bg-cyan-950 text-cyan-300 hover:text-cyan-200 border border-cyan-800/60 transition-colors flex items-center gap-1.5 cursor-pointer"
+                              title={`Open ${cite.documentId} at line ${cite.lineNumber}`}
                             >
-                              <ExternalLink className="w-3 h-3 text-cyan-400" />
-                              <span>{cite.documentId}: Line {cite.lineNumber}</span>
+                              <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
+                              <span>{cite.documentType || cite.documentId} · Line {cite.lineNumber}</span>
                             </button>
                           ))}
                         </div>
@@ -313,13 +337,13 @@ export const PatientChat: React.FC<PatientChatProps> = ({
 
                     {/* Doctor Escalation Notice */}
                     {item.escalate && (
-                      <div className="p-2.5 rounded-lg bg-amber-950/30 border border-amber-800/60 text-amber-200 text-[11px] flex items-center justify-between gap-2">
-                        <span className="flex items-center gap-1.5">
-                          <AlertOctagon className="w-3.5 h-3.5 text-amber-400" />
-                          <span>{item.escalationReason || (item as any).escalation_reason || 'Forwarded to clinician queue'}</span>
+                      <div className="p-3 rounded-xl bg-amber-950/35 border border-amber-800/60 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex items-center gap-2">
+                          <AlertOctagon className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>{item.escalationReason || (item as any).escalation_reason || 'Flagged for your doctor to double-check'}</span>
                         </span>
-                        <span className="text-[10px] uppercase font-bold text-amber-400 bg-amber-950 px-2 py-0.5 rounded border border-amber-700/50">
-                          Queued for Doctor
+                        <span className="text-[11px] font-bold text-amber-300 bg-amber-950 px-2.5 py-1 rounded-lg border border-amber-700/60">
+                          {t.sentToDoctor}
                         </span>
                       </div>
                     )}
@@ -332,18 +356,18 @@ export const PatientChat: React.FC<PatientChatProps> = ({
       </div>
 
       {/* Input Bar with Speech Recognition Microphone */}
-      <form onSubmit={handleSubmit} className="p-3 bg-slate-950 border-t border-slate-800">
-        <div className="flex items-center gap-2">
+      <form onSubmit={handleSubmit} className="p-4 bg-slate-950 border-t border-slate-800">
+        <div className="flex items-center gap-2.5">
           {/* Microphone Voice Button */}
           <button
             type="button"
             onClick={toggleListening}
-            className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-center ${
+            className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-center ${
               isListening
                 ? 'bg-rose-950 text-rose-300 border-rose-600 animate-pulse ring-2 ring-rose-500/50'
-                : 'bg-slate-900 text-slate-400 hover:text-cyan-300 border-slate-800 hover:border-cyan-700'
+                : 'bg-slate-900 text-slate-300 hover:text-cyan-300 border-slate-700 hover:border-cyan-600'
             }`}
-            title={isListening ? 'Listening (Hands-free voice mode)... Click to stop' : 'Click to speak question'}
+            title={isListening ? 'Listening... Click to stop' : 'Speak your question'}
           >
             {isListening ? <Mic className="w-4 h-4 text-rose-400 animate-bounce" /> : <Mic className="w-4 h-4" />}
           </button>
@@ -352,17 +376,17 @@ export const PatientChat: React.FC<PatientChatProps> = ({
             type="text"
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            placeholder={isListening ? 'Listening to voice... speak now' : 'Ask about your dosages, allergies, or prescriptions...'}
-            className="flex-1 bg-slate-900 border border-slate-800 focus:border-cyan-500 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none transition-all"
+            placeholder={isListening ? t.listeningPlaceholder : t.askPlaceholder}
+            className="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none transition-all"
           />
 
           <button
             type="submit"
             disabled={!inputText.trim()}
-            className="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:hover:bg-cyan-500 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md shadow-cyan-500/20 cursor-pointer"
+            className="px-5 py-3 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:hover:bg-cyan-500 text-slate-950 font-bold rounded-xl text-sm flex items-center gap-2 transition-all shadow-md shadow-cyan-500/20 cursor-pointer"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span>Ask</span>
+            <Send className="w-4 h-4" />
+            <span>{t.askButton}</span>
           </button>
         </div>
       </form>

@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { 
   ShieldAlert, 
-  Activity, 
-  Database, 
   CheckCircle2, 
-  RotateCw 
+  FileText,
+  ArrowRight
 } from 'lucide-react';
-import { Navbar } from './components/Navbar';
+import { Navbar, type WorkspaceView } from './components/Navbar';
 import { DocumentInspector } from './components/DocumentInspector';
 import { ConflictMatrix } from './components/ConflictMatrix';
 import { PatientChat } from './components/PatientChat';
@@ -23,6 +22,8 @@ import { AdversarialRedTeamModal } from './components/AdversarialRedTeamModal';
 import { FHIRBundleModal } from './components/FHIRBundleModal';
 import { TriageGauntletModal } from './components/TriageGauntletModal';
 import { CognitiveReasoningInspector } from './components/CognitiveReasoningInspector';
+import { useLanguage } from './i18n/LanguageContext';
+import { normalizeMultilingualQuery } from './i18n/translations';
 
 import { PATIENT_SCENARIOS, type PatientScenario } from './services/patientScenarios';
 import { diffVisits } from './services/conflictEngine';
@@ -40,9 +41,10 @@ import {
 import type { ClinicalDocument, Conflict, QAResponse, AuditCertificate, LoopExecutionReport } from './types/clinical';
 
 export function App() {
+  const { t } = useLanguage();
   const [allScenarios, setAllScenarios] = useState<PatientScenario[]>(PATIENT_SCENARIOS);
   const [currentScenario, setCurrentScenario] = useState<PatientScenario>(PATIENT_SCENARIOS[0]);
-  const [activeView, setActiveView] = useState<'patient' | 'clinician' | 'diff' | 'qnx' | 'loop' | 'radar' | 'simulator' | 'cognitive'>('patient');
+  const [activeView, setActiveView] = useState<WorkspaceView>('patient');
   const [highlightTarget, setHighlightTarget] = useState<{ docId: string; line: number } | null>(null);
 
   // Backend status
@@ -181,12 +183,14 @@ export function App() {
 
   // Handle Asking Question
   const handleAskQuestion = (query: string) => {
-    askQuestion(query, currentScenario.id, currentScenario.documents, conflicts).then(response => {
-      setChatHistory(prev => [response, ...prev]);
+    const engineQuery = normalizeMultilingualQuery(query);
+    askQuestion(engineQuery, currentScenario.id, currentScenario.documents, conflicts).then(response => {
+      const displayResponse: QAResponse = { ...response, question: query };
+      setChatHistory(prev => [displayResponse, ...prev]);
 
       // If answer has citations, highlight the first one
-      if (response.citations && response.citations.length > 0) {
-        handleSelectLine(response.citations[0].documentId, response.citations[0].lineNumber);
+      if (displayResponse.citations && displayResponse.citations.length > 0) {
+        handleSelectLine(displayResponse.citations[0].documentId, displayResponse.citations[0].lineNumber);
       }
     });
   };
@@ -194,14 +198,15 @@ export function App() {
   // Handle Line Selection from citations or conflict cards
   const handleSelectLine = (docId: string, line: number) => {
     setHighlightTarget({ docId, line });
+    setActiveView('records');
 
-    // Smooth scroll to element if present
+    // Smooth scroll to element after view switches
     setTimeout(() => {
       const el = document.getElementById(`line-${docId}-${line}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-    }, 100);
+    }, 150);
   };
 
   // Handle Ingesting a custom document
@@ -256,21 +261,21 @@ export function App() {
 
   const presetQuestions = safeScenario?.id === 'CASE-1-CARDIOLOGY'
     ? [
-        'Can I take Advil / Ibuprofen for my knee pain?',
-        'What is my INR target range?',
-        'Am I allergic to anything?',
-        'What dose of warfarin am I on?',
+        t.presetAdvil,
+        t.presetInr,
+        t.presetAllergy,
+        t.presetWarfarin,
       ]
     : currentScenario.id === 'CASE-2-DIABETES-ALLERGY'
     ? [
-        'What dose of Metformin am I on?',
-        'Am I allergic to penicillin?',
-        'Can I take acetaminophen for surgical pain?',
+        t.presetMetformin,
+        t.presetPenicillin,
+        t.presetTylenol,
       ]
     : [
-        'What dose of lisinopril should I take?',
-        'Why does line 4 say prn ???',
-        'Can I take potassium supplements?',
+        t.presetLisinopril,
+        t.presetPrn,
+        t.presetPotassium,
       ];
 
   return (
@@ -305,98 +310,68 @@ export function App() {
         pendingEscalationsCount={pendingCount}
       />
 
-      {/* Real-time Patient Safety Metrics Banner */}
-      <section className="border-b border-slate-800/80 bg-slate-950/40 px-4 lg:px-6 py-2 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-          {/* Patient Quick Context */}
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2 font-medium text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Patient:</span>
-              <strong className="text-white font-bold">{safeScenario.name}</strong>
-              <span className="text-slate-500 font-mono text-[11px]">({safeScenario.mrn})</span>
-            </div>
-            <span className="text-slate-700 hidden sm:inline">•</span>
-            <span className="text-slate-400 text-[11px] hidden md:inline">
-              {safeScenario.age}y {safeScenario.gender} — {safeScenario.diagnosisSummary}
-            </span>
-            <span className="text-slate-700 hidden sm:inline">•</span>
-            <span className="text-cyan-400 font-mono text-[11px] font-semibold">
-              {safeDocuments.length} Records in DB
-            </span>
-          </div>
-
-          {/* Engine & Safety Telemetry Badges */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* LingSante MoE Badge */}
-            <div 
-              className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950/70 border border-emerald-700/60 text-emerald-300"
-              title={`Ant Group LingSante: ${lingSanteStatus?.architecture || '124B MoE'} · ${lingSanteStatus?.mode || 'Local'}`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>LingSante-3.1 MoE</span>
-            </div>
-
-            {/* SQLite DB Status */}
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 border ${
-              backendStatus.live 
-                ? 'bg-slate-900 border-slate-700 text-slate-300'
-                : 'bg-slate-950 border-slate-800 text-slate-500'
-            }`}>
-              <Database className="w-2.5 h-2.5 text-cyan-400" />
-              <span>SQLite</span>
-            </span>
-
-            {/* Loop Engine Badge (Click to open Loop Inspector) */}
-            <button
-              onClick={() => setActiveView('loop')}
-              className="text-cyan-300 bg-cyan-950/80 border border-cyan-800/60 px-2.5 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 hover:bg-cyan-900/60 transition-colors cursor-pointer"
-              title="Click to view 4-Cycle Actor-Critic Reflexion Trace"
-            >
-              <RotateCw className="w-2.5 h-2.5 text-cyan-400" />
-              <span>Loop: {loopReport ? `${(loopReport.finalConfidence * 100).toFixed(0)}% Conf` : 'Active'}</span>
-            </button>
-
-            {/* Critical Conflict Pill */}
-            {criticalCount > 0 ? (
-              <span className="text-rose-300 bg-rose-950/80 border border-rose-800 px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1">
-                <ShieldAlert className="w-2.5 h-2.5 text-rose-400" />
-                <span>{criticalCount} Critical Conflict{criticalCount > 1 ? 's' : ''}</span>
-              </span>
-            ) : (
-              <span className="text-teal-300 bg-teal-950/80 border border-teal-800 px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1">
-                <Activity className="w-2.5 h-2.5 text-teal-400" />
-                <span>Gating Safe</span>
-              </span>
-            )}
-          </div>
-        </div>
-      </section>
-
       {/* Main Content Workspace */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 space-y-5">
-        {/* VIEW 1: PATIENT Q&A */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* VIEW 1: ASK & CHECK MEDS (Spacious Plain-English Home) */}
         {activeView === 'patient' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* Left Column: Source Documents Inspector (5 cols) */}
-              <div className="lg:col-span-5">
-                <DocumentInspector
-                  documents={safeDocuments}
-                  highlightTarget={highlightTarget}
-                />
+          <div className="space-y-6">
+            {/* Calm Patient Status Summary Card */}
+            <div className={`rounded-2xl border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg ${
+              criticalCount > 0
+                ? 'bg-gradient-to-r from-rose-950/35 via-[#100a19] to-[#091024] border-rose-800/60'
+                : 'bg-gradient-to-r from-emerald-950/30 via-[#091522] to-[#091024] border-emerald-800/50'
+            }`}>
+              <div className="flex items-start gap-3.5">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                  criticalCount > 0
+                    ? 'bg-rose-950/80 border-rose-700/70 text-rose-400'
+                    : 'bg-emerald-950/80 border-emerald-700/70 text-emerald-400'
+                }`}>
+                  {criticalCount > 0 ? <ShieldAlert className="w-5 h-5" /> : <CheckCircle2 className="w-5 h-5" />}
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-sm sm:text-base font-bold text-white">
+                    {criticalCount > 0
+                      ? `${criticalCount} ${t.urgentFoundPrefix}${criticalCount > 1 ? '' : ''} ${t.urgentFoundSuffix} ${safeScenario.name}`
+                      : `${t.allSafePrefix} ${safeDocuments.length} ${t.allSafeSuffix} — ${safeScenario.name}`}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {safeScenario.age}y {safeScenario.gender} · {safeScenario.diagnosisSummary} · {t.checkedAcross} {safeDocuments.length} {safeDocuments.length === 1 ? t.visitSingular : t.visitPlural}.
+                  </p>
+                </div>
               </div>
 
-              {/* Right Column: Contradictions & Patient Q&A (7 cols) */}
-              <div className="lg:col-span-7 space-y-4">
-                {/* Compact & Expandable Conflict Matrix */}
+              <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                <button
+                  onClick={() => setActiveView('records')}
+                  className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-cyan-400" />
+                  <span>{t.readOriginalNotes}</span>
+                </button>
+                {criticalCount > 0 && (
+                  <button
+                    onClick={() => setActiveView('simulator')}
+                    className="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    <span>{t.seeSaferSwaps}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Balanced 2-Column Workspace: Warnings (Left) + Plain Q&A (Right) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-5">
                 <ConflictMatrix
                   conflicts={conflicts}
                   onSelectLine={handleSelectLine}
                   defaultCompact={true}
                 />
+              </div>
 
-                {/* Patient Safe Q&A */}
+              <div className="lg:col-span-7">
                 <PatientChat
                   chatHistory={chatHistory}
                   onAskQuestion={handleAskQuestion}
@@ -497,31 +472,38 @@ export function App() {
         )}
 
         {/* VIEW 4: VISIT DIFF */}
-        {activeView === 'diff' && (
+        {/* VIEW 4: MY RECORDS & CHANGES BETWEEN VISITS */}
+        {(activeView === 'records' || activeView === 'diff') && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between pb-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
               <div>
-                <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                  Visit-to-Visit Medication & Allergy Discrepancy Matrix
+                  {t.myRecordsHeading}
                 </h2>
-                <p className="text-xs text-slate-400">
-                  Chronological diff comparing inpatient vs outpatient encounters. Highlights buried omissions and dosage shifts.
+                <p className="text-xs sm:text-sm text-slate-400">
+                  {t.myRecordsSubheading}
                 </p>
               </div>
               <button
                 onClick={() => setActiveView('patient')}
-                className="text-xs text-cyan-400 hover:underline"
+                className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
               >
-                ← Back to Patient Q&A
+                ← {t.backToAsk}
               </button>
             </div>
 
-            <MedicationDiffView diffs={diffs} />
-            <DocumentInspector
-              documents={safeDocuments}
-              highlightTarget={highlightTarget}
-            />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-7">
+                <DocumentInspector
+                  documents={safeDocuments}
+                  highlightTarget={highlightTarget}
+                />
+              </div>
+              <div className="lg:col-span-5">
+                <MedicationDiffView diffs={diffs} />
+              </div>
+            </div>
           </div>
         )}
 
@@ -587,14 +569,14 @@ export function App() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-slate-800/80 bg-slate-950 py-4 px-6 text-center text-xs text-slate-500">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      {/* Clean Footer */}
+      <footer className="border-t border-slate-800/80 bg-slate-950 py-4 px-6 text-center text-xs text-slate-400">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>
-            WeCare Sentinel · Built for <strong className="text-slate-300">SLAY HACKS 2026</strong> (AI Healthcare & Responsible AI Track)
+            <strong className="text-slate-200">WeCare Sentinel</strong> · {t.footerDisclaimer}
           </span>
-          <span className="font-mono text-[11px] text-cyan-500/80">
-            Persistent SQLite DB · Multi-Format & ZIP Extraction · Citation-Bound Provenance
+          <span className="text-[11px] text-slate-500">
+            {backendStatus.live ? 'Local Python + SQLite Connected' : 'Browser Safety Runtime'} · {lingSanteStatus?.model || 'LingSante-3.1'} · Not a substitute for emergency care
           </span>
         </div>
       </footer>

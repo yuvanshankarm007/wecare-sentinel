@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FileText, 
   Calendar, 
@@ -12,6 +12,7 @@ import {
   Search
 } from 'lucide-react';
 import type { ClinicalDocument } from '../types/clinical';
+import { useLanguage } from '../i18n/LanguageContext';
 
 interface DocumentInspectorProps {
   documents: ClinicalDocument[];
@@ -22,6 +23,7 @@ export const DocumentInspector: React.FC<DocumentInspectorProps> = ({
   documents = [],
   highlightTarget,
 }) => {
+  const { t } = useLanguage();
   const safeDocs = Array.isArray(documents) ? documents : [];
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedDocs, setExpandedDocs] = useState<Record<string, boolean>>(() => {
@@ -30,38 +32,44 @@ export const DocumentInspector: React.FC<DocumentInspectorProps> = ({
     return initial;
   });
 
+  useEffect(() => {
+    if (highlightTarget?.docId) {
+      setExpandedDocs(prev => ({ ...prev, [highlightTarget.docId]: true }));
+    }
+  }, [highlightTarget]);
+
   const toggleExpand = (docId: string) => {
     setExpandedDocs(prev => ({ ...prev, [docId]: !prev[docId] }));
   };
 
   return (
-    <div className="rounded-2xl border border-slate-800/80 bg-[#070b17] shadow-xl overflow-hidden flex flex-col h-[700px]">
+    <div className="rounded-2xl border border-slate-800/90 bg-[#080d1c] shadow-xl overflow-hidden flex flex-col max-h-[700px]">
       {/* Inspector Header */}
-      <div className="p-3.5 bg-slate-900/80 border-b border-slate-800/80 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-cyan-950/80 border border-cyan-800/60 flex items-center justify-center">
-            <FileText className="w-3.5 h-3.5 text-cyan-400" />
+      <div className="px-5 py-4 bg-slate-900/80 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-xl bg-cyan-950/80 border border-cyan-800/60 flex items-center justify-center">
+            <FileText className="w-4 h-4 text-cyan-400" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-white tracking-tight flex items-center gap-1.5">
-              Patient Source Records
-              <span className="text-[10px] font-mono px-2 py-0.2 rounded-full bg-slate-950 text-cyan-300 border border-slate-800">
-                {safeDocs.length} Encounters
+            <h3 className="text-sm sm:text-base font-bold text-white tracking-tight flex items-center gap-2">
+              {t.recordsTitle}
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-950 text-cyan-300 border border-slate-800">
+                {safeDocs.length} {safeDocs.length === 1 ? 'Visit' : 'Visits'}
               </span>
             </h3>
           </div>
         </div>
 
         {/* Quick Search in lines */}
-        <div className="relative w-36 sm:w-44">
+        <div className="relative w-44 sm:w-52">
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search records..."
-            className="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-lg pl-7 pr-2 py-1 text-[11px] text-white placeholder-slate-500 focus:outline-none font-sans"
+            placeholder={t.searchNotesPlaceholder}
+            className="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none font-sans"
           />
-          <Search className="w-3 h-3 text-slate-500 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
       </div>
 
